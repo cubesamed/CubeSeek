@@ -1,0 +1,2 @@
+# CubeSeek
+A soulseek client
