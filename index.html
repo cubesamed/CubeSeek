@@ -60,6 +60,10 @@ async function durations(ids,key){ // one videos.list call = 1 unit
   const j=await yt('videos',{part:'contentDetails',id:ids.join(','),fields:'items(id,contentDetails/duration)'},key);
   const m={};(j.items||[]).forEach(i=>m[i.id]=dur(i.contentDetails.duration));return m;
 }
+const API_BASE='https://expert-space-journey-4qvj9jw5pq9qf7pq5-3000.app.github.dev';
+const HAS_API=API_BASE.startsWith('http');
+const toSong=(x,fb)=>({id:x.id,title:x.title,channel:x.sub||'',thumb:x.thumb||fb||'',dur:x.dur||0});
+const getJ=async p=>{const j=await (await fetch(API_BASE+p)).json();if(j.error)throw new Error(j.error);return j};
 const EXP_H='max(200px,min(51.75vw,292px))';
 const Ic=({n,f,s})=><span className={'ms'+(f?' f':'')} style={s?{fontSize:s}:null}>{n}</span>;
 
@@ -88,6 +92,7 @@ function App(){
   const [homeTab,setHomeTab]=useState('dial');const [plMeta,setPlMeta]=useState(null);
   const pl=useRef(null),H=useRef({}),errs=useRef(0),tt=useRef(0);
   const [ready,setReady]=useState(false);
+  const [artists,setArtists]=useState([]);const [ap,setAp]=useState(null);const [alb,setAlb]=useState(null);
 
   const cur=queue.find(s=>s.id===curId)||null;
   const left=Math.max(0,Math.floor((10000-usage.u)/101));
@@ -110,6 +115,12 @@ function App(){
   async function doSearch(term,more){
     term=(term??q).trim();if(!term)return;setPlMeta(null);
     setSearched(true);setErr('');
+    if(HAS_API){
+      setLoading(true);
+      try{const j=await getJ('/api/search?q='+encodeURIComponent(term));setArtists(j.artists||[]);setRes((j.songs||[]).map(x=>toSong(x)));setNext('');
+        const h=[term,...hist.filter(x=>x.toLowerCase()!==term.toLowerCase())].slice(0,15);setHist(h);ls.set('ytq',h)}
+      catch(e){setErr('Could not reach your CubeSeek server. '+(e.message||''))}
+      setLoading(false);return}
     const ck='ytc:'+term.toLowerCase(),c=ls.get(ck,null);
     if(!more&&c&&(quota||Date.now()-c.t<864e5)){setRes(c.items);setNext(c.next);return}
     if(quota){setRes([]);setNext('');setErr('Daily search quota reached. Cached searches still work; new ones resume after midnight Pacific.');return}
@@ -148,6 +159,36 @@ function App(){
     }catch(e){if(e.reason==='quotaExceeded')markHit();setErr(e.message||'Could not load that playlist.')}
     setLoading(false);
   }
+
+  async function openArtist(a){setAlb(null);setAp({name:a.title,thumb:a.thumb,sections:null});
+    try{setAp(await getJ('/api/artist/'+a.id))}catch(e){say('Could not load artist');setAp(null)}}
+  async function openAlbum(a){setAlb({title:a.title,thumb:a.thumb,year:a.year,tracks:null});
+    try{const j=await getJ('/api/album/'+a.id);setAlb({...j,thumb:j.thumb||a.thumb})}catch(e){say('Could not load album');setAlb(null)}}
+  const ArtistView=()=>{
+    if(!ap)return null;
+    const secs=ap.sections||[],top=(secs.find(x=>x.items[0]&&x.items[0].kind==='song')||{items:[]}).items;
+    const so=(x,fb)=>toSong(x,fb||ap.thumb);
+    const shuf=l=>playAll([...l].sort(()=>Math.random()-.5).map(x=>so(x)));
+    const pill=(ic,t,f)=><button onClick={f} className="flex-1 rounded-full py-3 flex items-center justify-center gap-2 text-sm font-medium card"><Ic n={ic} s={20}/>{t}</button>;
+    const trk=(x,i,fb)=><div key={x.id+i} onClick={()=>play(so(x,fb))} className="flex items-center gap-3 p-2 rounded-2xl card mb-1.5"><img src={x.thumb||fb} alt="" className="w-12 h-12 rounded-lg object-cover bg-[var(--sc)]"/><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{x.title}</div><div className="truncate text-xs" style={{color:'var(--dim)'}}>{x.sub}{x.dur?' · '+fmt(x.dur):''}</div></div></div>;
+    const car=sec=><div key={sec.title} className="mt-6"><div className="px-4 text-xl font-bold mb-3" style={{color:'var(--acc)'}}>{sec.title}</div><div className="flex gap-4 overflow-x-auto px-4 pb-1">{sec.items.map((x,i)=><button key={x.id+i} onClick={()=>x.kind==='album'?openAlbum(x):x.kind==='artist'?openArtist(x):x.kind==='song'?play(so(x)):null} className="text-left shrink-0 w-40"><img src={x.thumb} alt="" className={'w-40 h-40 object-cover bg-[var(--sc)] '+(x.kind==='artist'?'rounded-full':'rounded-xl')}/><div className="truncate text-sm font-medium mt-2">{x.title}</div><div className="truncate text-xs" style={{color:'var(--dim)'}}>{x.kind==='album'?'Album · '+(x.year||x.sub):x.sub}</div></button>)}</div></div>;
+    return <div className="fixed inset-x-0 top-0 overflow-y-auto" style={{background:'var(--bg)',zIndex:30,bottom:'calc(env(safe-area-inset-bottom,0px) + 80px)',paddingBottom:200}}>
+      <button aria-label="Back" onClick={()=>alb?setAlb(null):setAp(null)} className="ib fixed left-2" style={{top:'calc(env(safe-area-inset-top,0px) + 8px)',zIndex:35,background:'rgba(0,0,0,.45)',color:'#fff'}}><Ic n="arrow_back"/></button>
+      {alb?<div className="px-4" style={{paddingTop:'calc(env(safe-area-inset-top,0px) + 64px)'}}>
+        <img src={alb.thumb} alt="" className="w-64 h-64 mx-auto rounded-2xl object-cover shadow-xl bg-[var(--sc)]"/>
+        <div className="text-2xl font-bold mt-4">{alb.title}</div><div className="text-sm" style={{color:'var(--dim)'}}>{ap.name}{alb.year?' · '+alb.year:''}</div>
+        {!alb.tracks?<div className="py-8"><div className="spin"></div></div>:<><div className="flex gap-2 my-4">{pill('play_arrow','Play',()=>playAll(alb.tracks.map(x=>so(x,alb.thumb))))}{pill('shuffle','Shuffle',()=>shuf(alb.tracks))}</div>{alb.tracks.map((x,i)=>trk(x,i,alb.thumb))}</>}
+      </div>:<>
+        <div className="relative h-[55vh] overflow-hidden bg-[var(--sc)]">{ap.thumb&&<img src={ap.thumb} alt="" className="absolute inset-0 w-full h-full object-cover"/>}
+          <div className="absolute inset-0" style={{background:'linear-gradient(to bottom,rgba(0,0,0,.2),transparent 40%,var(--bg))'}}/>
+          <div className="absolute left-4 right-4 bottom-2 text-4xl font-bold leading-tight">{ap.name}</div></div>
+        {ap.about&&<details className="px-4 mt-3"><summary className="font-bold text-lg cursor-pointer">About</summary><p className="text-sm mt-2" style={{color:'var(--dim)'}}>{ap.about}</p></details>}
+        {!ap.sections?<div className="py-8"><div className="spin"></div></div>:<>
+          {top.length>0&&<div className="flex gap-2 px-4 mt-4">{pill('play_arrow','Play',()=>playAll(top.map(x=>so(x))))}{pill('shuffle','Shuffle',()=>shuf(top))}</div>}
+          {top.length>0&&<div className="mt-6 px-4"><div className="text-xl font-bold mb-3" style={{color:'var(--acc)'}}>Top songs</div>{top.slice(0,8).map((x,i)=>trk(x,i))}</div>}
+          {secs.filter(x=>x.items[0]&&x.items[0].kind!=='song').map(car)}</>}
+      </>}
+    </div>};
 
   // ---------- Player ----------
   useEffect(()=>{
@@ -230,8 +271,9 @@ function App(){
         <input value={plUrl} onChange={e=>setPlUrl(e.target.value)} onKeyDown={e=>e.key==='Enter'&&openPlaylist()} placeholder="Or paste a YouTube playlist link" className="flex-1 min-w-0 rounded-full px-4 py-2 text-xs outline-none card"/>
         <button onClick={openPlaylist} className="rounded-full px-4 text-xs card">Open</button>
       </div>
-      <div className="text-xs mt-3" style={{color:'var(--dim)'}}>{quota?'No new searches left today':'About '+left+' new searches left today'}</div>
+      {!HAS_API&&<div className="text-xs mt-3" style={{color:'var(--dim)'}}>{quota?'No new searches left today':'About '+left+' new searches left today'}</div>}
       {err&&<div className="mt-3 rounded-2xl p-3 text-sm card">{err}</div>}
+      {searched&&artists.length>0&&<div className="mt-3"><div className="text-xs font-medium mb-1 px-1" style={{color:'var(--dim)'}}>Artists</div><div className="flex gap-4 overflow-x-auto pb-1">{artists.map(a=><button key={a.id} onClick={()=>openArtist(a)} className="shrink-0 w-24 text-center"><img src={a.thumb} alt="" className="w-24 h-24 rounded-full object-cover bg-[var(--sc)]"/><div className="truncate text-xs font-medium mt-1">{a.title}</div></button>)}</div></div>}
       <div className="mt-3">
         {plMeta&&res.length>0&&<div className="flex items-center gap-2 my-2 px-1"><div className="min-w-0 flex-1"><div className="truncate font-medium">{plMeta.title}</div><div className="text-xs" style={{color:'var(--dim)'}}>YouTube playlist · {res.length} songs</div></div><button aria-label="Play all" onClick={()=>playAll(res)} className="ib" style={{background:'var(--acc)',color:'var(--onacc)'}}><Ic n="play_arrow" f/></button><button aria-label="Save playlist to Home" onClick={()=>toggleSave(plMeta)} className="ib" style={{color:'var(--acc)'}}><Ic n="bookmark" f={isSaved(plMeta.id)}/></button></div>}
         {res.map(s=>row(s))}
@@ -332,6 +374,7 @@ function App(){
     <main className="flex-1 overflow-y-auto" style={{paddingBottom:'calc(env(safe-area-inset-bottom,0px) + 200px)'}}>
       {tab==='home'&&HomeTab()}{tab==='search'&&SearchTab()}{tab==='queue'&&QueueTab()}{tab==='lib'&&LibTab()}
     </main>
+    {ArtistView()}
 
     {/* YouTube player: always visible while a song is loaded, never below 200x200 */}
     <div className="fixed overflow-hidden rounded-2xl bg-black shadow-2xl" style={{...boxStyle,display:cur?'block':'none',transition:'all .25s ease'}}><div id="ytp"></div></div>

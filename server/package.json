@@ -1,0 +1,1 @@
+{"name":"cubeseek-server","type":"module","scripts":{"start":"node index.js"},"dependencies":{"cors":"latest","express":"latest","youtubei.js":"latest"}}
