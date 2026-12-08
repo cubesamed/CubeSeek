@@ -1,2 +1,2 @@
 # CubeSeek
-A soulseek client
+A yt music client
