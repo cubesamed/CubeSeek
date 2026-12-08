@@ -389,10 +389,10 @@ function App(){
         <button aria-label="Next" className={ctl} onClick={()=>step(1)}><Ic n="skip_next" f/></button>
       </div></div>}
 
-    <nav className="fixed bottom-0 left-0 right-0 flex" style={{background:'var(--nav)',paddingBottom:'env(safe-area-inset-bottom,0px)',zIndex:55}}>
+    <nav className="fixed bottom-0 left-0 right-0 flex" style={{background:'var(--nav)',paddingBottom:'env(safe-area-inset-bottom,0px)',zIndex:55,borderRadius:'24px 24px 0 0',borderTop:'1px solid var(--ov)',boxShadow:'0 -6px 24px rgba(0,0,0,.35)'}}>
       {[['home','Home','home'],['search','Search','search'],['queue','Queue','queue_music'],['lib','Library','library_music']].map(([k,l,g])=>
-        <button key={k} onClick={()=>{setTab(k);setExp(false)}} className="flex-1 flex flex-col items-center pt-3 pb-4 gap-1 text-xs font-medium" style={{color:tab===k?'var(--ink)':'var(--dim)'}}>
-          <span className="w-16 h-8 rounded-full flex items-center justify-center text-xl" style={{background:tab===k?'var(--sc)':'transparent',color:tab===k?'var(--onsc)':'var(--dim)'}}><Ic n={g} f={tab===k}/></span>{l}</button>)}
+        <button key={k} onClick={()=>{setTab(k);setExp(false)}} className="flex-1 flex flex-col items-center pt-3 pb-4 gap-1 text-xs font-medium" style={{color:tab===k?'var(--acc)':'var(--dim)',fontWeight:tab===k?700:500}}>
+          <span className="w-16 h-8 rounded-full flex items-center justify-center text-xl" style={{background:tab===k?'var(--acc)':'transparent',color:tab===k?'var(--onacc)':'var(--dim)',transform:tab===k?'scale(1.06)':'none',transition:'background .25s,transform .2s'}}><Ic n={g} f={tab===k}/></span>{l}</button>)}
     </nav>
 
     {exp&&cur&&<div className="fixed inset-0 flex flex-col px-5" style={{background:'var(--bg)',zIndex:60,paddingTop:'calc(env(safe-area-inset-top,0px) + 12px)'}}>

@@ -1,1 +1,3 @@
 node_modules/
+cubeseek-android/.gradle/
+cubeseek-android/**/build/
